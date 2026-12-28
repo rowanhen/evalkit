@@ -31,6 +31,7 @@ const help = `evalkit · Local agent evaluations
   compare [--against RUN]                Compare with baseline or a run ID
   report [--out FILE] [--against RUN]    Rebuild a portable report
 
+  --version    Show the installed version
   --json       Emit one JSON value        --dir DIR     Storage (default .evalkit)
   --run RUN    Read a saved run           --iteration N Select a repetition
 
@@ -54,6 +55,7 @@ async function main() {
     options: {
       json: bool,
       help: bool,
+      version: { ...bool, short: 'v' },
       skill: bool,
       workers: bool,
       dir: string,
@@ -100,6 +102,13 @@ async function main() {
           manifest.order.indexOf(a.id) - manifest.order.indexOf(b.id) || a.iteration - b.iteration,
       ),
     }
+  }
+  if (v.version || command === 'version') {
+    const { version } = JSON.parse(
+      await readFile(new URL('../package.json', import.meta.url), 'utf8'),
+    )
+    if (typeof version !== 'string') throw Error('Missing Evalkit package version')
+    return emit({ version }, version)
   }
   if (v.help || !command || command === 'help') return emit({ help }, help)
   if (command === 'skill' || command === 'init') {

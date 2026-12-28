@@ -46,6 +46,7 @@ try {
         encoding: 'utf8',
       }),
     )
+  assert.deepEqual(cli('--version'), { version: pkg.version })
   cli('init', '--skill')
   const run = cli('run')
   assert.equal(run.passed, 1)

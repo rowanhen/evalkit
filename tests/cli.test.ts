@@ -3,6 +3,20 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
+it('reports the installed version in text and JSON without a run', () => {
+  const { version } = JSON.parse(readFileSync('package.json', 'utf8'))
+  for (const flag of ['--version', '-v', 'version']) {
+    const result = spawnSync(process.execPath, ['dist/cli.js', flag], { encoding: 'utf8' })
+    expect(result.status).toBe(0)
+    expect(result.stdout.trim()).toBe(version)
+  }
+  const json = spawnSync(process.execPath, ['dist/cli.js', '--version', '--json'], {
+    encoding: 'utf8',
+  })
+  expect(json.status).toBe(0)
+  expect(JSON.parse(json.stdout)).toEqual({ version })
+})
+
 it('investigates failures, repeats, compares and emits a portable report', () => {
   const dir = mkdtempSync(join(tmpdir(), 'evalkit-cli-'))
   try {
