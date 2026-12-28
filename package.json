@@ -1,0 +1,95 @@
+{
+  "name": "@leitware/evalkit",
+  "version": "0.1.0",
+  "description": "Typed agent evaluations for Cloudflare Workers, the Vercel AI SDK and Vitest with local traces and offline HTML reports.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "bin": {
+    "evalkit": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./dist/index.js",
+    "./ai": "./dist/ai.js",
+    "./vitest": "./dist/vitest.js",
+    "./cloudflare": "./dist/cloudflare.js",
+    "./reporter": "./dist/reporter.js"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "examples",
+    "workers"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node viewer/build.mjs",
+    "check": "tsc --noEmit",
+    "test": "npm run build && npm run check && vitest run tests/ && npm run workers:check",
+    "demo": "npm run build && node examples/demo.mjs",
+    "prepack": "npm run build",
+    "test:report": "npm run demo && node tests/browser.mjs && node tests/motion.mjs",
+    "test:workers": "npm run build && npm run workers:check",
+    "demo:workers": "npm run build && node workers/demo.mjs",
+    "workers:check": "tsc --noEmit -p workers/tsconfig.json && vitest run --config workers/vitest.config.ts",
+    "test:workers:report": "npm run demo:workers && node tests/worker-report.mjs",
+    "release:plan": "node scripts/release.mjs --dry-run"
+  },
+  "dependencies": {
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ai-sdk/openai": "^4.0.145",
+    "@cloudflare/vitest-plugin": "^1.13.0",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@leitware/composables": "^6.0.2",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "ai": "^7.1.21",
+    "esbuild": "^0.28.2",
+    "lucide-react": "^1.96.0",
+    "playwright-core": "^1.66.1",
+    "prettier": "^3.10.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "ai": "^7.0.187",
+    "vitest": ">=3"
+  },
+  "peerDependenciesMeta": {
+    "ai": {
+      "optional": true
+    },
+    "vitest": {
+      "optional": true
+    }
+  },
+  "license": "MIT",
+  "author": "Leitware",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rowanhen/evalkit.git"
+  },
+  "homepage": "https://github.com/rowanhen/evalkit#readme",
+  "bugs": {
+    "url": "https://github.com/rowanhen/evalkit/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "keywords": [
+    "evals",
+    "agents",
+    "cloudflare-workers",
+    "vitest",
+    "ai-sdk",
+    "typescript"
+  ],
+  "types": "./dist/index.d.ts"
+}

@@ -1,0 +1,50 @@
+name: Release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+      - package-lock.json
+      - tsconfig*.json
+      - src/**
+      - viewer/**
+      - workers/**
+      - examples/**
+      - skills/**
+      - scripts/**
+      - tests/**
+      - .github/workflows/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-evalkit
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    needs: ci
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - run: npm ci
+      - name: Publish from Conventional Commits and tag the release
+        run: node scripts/release.mjs
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.RELEASE_TOKEN }}

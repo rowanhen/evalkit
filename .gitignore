@@ -1,0 +1,12 @@
+node_modules
+dist
+.evalkit
+.env*
+*.tgz
+.DS_Store
+
+.npmrc
+local/
+.agents/
+.wrangler/
+coverage/
