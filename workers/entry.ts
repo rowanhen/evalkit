@@ -5,6 +5,7 @@ declare global {
       DB: D1Database
       EVAL_CACHE: KVNamespace
       EXTRA_GENERATIONS: boolean
+      EVALKIT_LIVE?: { modelId: string; apiKey: string }
     }
   }
 }

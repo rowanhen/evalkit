@@ -2,11 +2,13 @@
 
 The [quick start](../README.md#try-the-workers-demo) creates `evalkit-workers/` alongside your app. It leaves your Wrangler and Vitest configuration alone. If you already run Worker tests, you can [use your existing suite](#use-an-existing-vitest-suite).
 
+Run the demo offline first, then [switch to your own AI SDK model](live.md#cloudflare-workers) with `node evalkit-workers/demo.mjs --live`.
+
 ## Add a scenario to the starter
 
 Suppose your support agent checks order status. If the lookup times out, the agent should tell the customer to try again without making a second model call.
 
-Append this example to `evalkit-workers/agent.worker.ts`. It uses the file’s existing imports, local bindings, and `fixture` helper. The fixture tells the AI SDK to call `lookupOrder`. The mock makes that lookup time out.
+Append this example to `evalkit-workers/agent.worker.ts`. It uses the file’s existing imports, local bindings, and `fixture` helper. The offline fixture tells the AI SDK to call `lookupOrder`. In live mode your model chooses whether to call it. In both modes the tool times out.
 
 ```ts
 const orders = defineWorkerSuite({
@@ -21,9 +23,10 @@ const orders = defineWorkerSuite({
     },
   },
   createAgent: ({ signal }) => async (ctx, messages) => {
-    const model = fixture({ tool: 'lookupOrder', input: { id: 'A12' } })
+    const model = modelFor(() => fixture({ tool: 'lookupOrder', input: { id: 'A12' } }))
     const result = await generateText({
       model: traceModel(ctx, model, rates),
+      system: 'Use the order lookup tool to check the status of the requested order.',
       messages: messages.map(({ role, content }) => ({ role, content })),
       tools: aiTools(ctx),
       maxRetries: 0,
@@ -48,7 +51,7 @@ test.eval(orders.scenario({
       messages.at(-1)?.content.includes('try again') === true),
     agentBudget({ calls: 1 }),
   ],
-}))
+}), evalOptions)
 ```
 
 Run just that scenario and inspect the tool call.
@@ -92,7 +95,7 @@ Import the helpers from `@leitware/evalkit/ai`. Use one instrumentation path for
 - For **retries**, [the reminder test](../workers/agent.worker.ts) sends the same ID twice through `SELF.fetch`. The [Worker](../workers/entry.ts) uses `INSERT OR IGNORE`. The test queries D1 to verify one stored row, even if the final reply sounds correct.
 - To **simulate an outage**, return `fault.timeout()`, `fault.unavailable()`, or `fault.denied()` from a mock. A missing mock, thrown exception, or invalid output signals a problem with the test setup. A tool routed through Evalkit has no fallback to a live service.
 - To **cache judge responses**, use `scenario.run({ cache: kvCache(env.EVAL_CACHE) })`. Use a dedicated local KV namespace. The [KV test](../workers/cache.worker.ts) shows two identical judge requests reaching the mock once. Agent and tool calls still run each time.
-- The [starter configuration](../workers/vitest.config.ts) **blocks outbound Worker requests** with HTTP 403. Keep this rule for offline tests. Your own Vitest config, Node.js code, and live providers can access external services unless you restrict them.
+- The [offline starter configuration](../workers/vitest.config.ts) **blocks outbound Worker requests** with HTTP 403. Keep this rule for offline tests. Your own Vitest config, Node.js code, and live providers can access external services unless you restrict them.
 
 ## Use an existing conversation runner
 

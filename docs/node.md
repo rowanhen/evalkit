@@ -100,7 +100,11 @@ Run `npx vitest run evals/stock.test.ts`. Vitest reports failures normally. Add 
 
 ## Try a live model
 
-The [live example](../examples/live.eval.ts) sends prompts, simulated conversations, and grading evidence to OpenAI. It can incur charges. Run it only if you intend to make paid calls.
+For a provider-independent suite, use [the live starter](live.md#nodejs). Run `npx evalkit init --live` once, then `npx evalkit run --live` with your model configured. Keep your own prompts, checks, and tools in `evalkit-live/*.eval.ts`.
+
+### Optional support ticket example
+
+The [support example](../examples/live.eval.ts) sends prompts, simulated conversations, and grading evidence to OpenAI. It can incur charges. Run it only if you intend to make paid calls.
 
 In a built source checkout, set `OPENAI_API_KEY`, `EVAL_AGENT_MODEL` (tool calling), and `EVAL_JUDGE_MODEL` (structured output) in the environment.
 

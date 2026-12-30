@@ -1,6 +1,6 @@
 {
   "name": "@leitware/evalkit",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Typed agent evaluations for Cloudflare Workers, the Vercel AI SDK and Vitest with local traces and offline HTML reports.",
   "type": "module",
   "engines": {
@@ -25,7 +25,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node viewer/build.mjs",
     "check": "tsc --noEmit",
-    "test": "npm run build && npm run check && vitest run tests/ && npm run workers:check",
+    "test": "npm run build && npm run check && vitest run tests/ && npm run workers:check && node scripts/test-live.mjs",
     "demo": "npm run build && node examples/demo.mjs",
     "prepack": "npm run build",
     "test:report": "npm run demo && node tests/browser.mjs && node tests/motion.mjs",
@@ -33,7 +33,8 @@
     "demo:workers": "npm run build && node workers/demo.mjs",
     "workers:check": "tsc --noEmit -p workers/tsconfig.json && vitest run --config workers/vitest.config.ts",
     "test:workers:report": "npm run demo:workers && node tests/worker-report.mjs",
-    "release:plan": "node scripts/release.mjs --dry-run"
+    "release:plan": "node scripts/release.mjs --dry-run",
+    "test:live": "npm run build && node scripts/test-live.mjs"
   },
   "dependencies": {
     "tsx": "^4.23.16",

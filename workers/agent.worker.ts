@@ -13,9 +13,10 @@ import {
 } from '@leitware/evalkit/cloudflare'
 import { aiTools, traceModel } from '@leitware/evalkit/ai'
 import { test } from '@leitware/evalkit/vitest'
+import { live, modelFor, evalOptions } from './runtime.js'
 
-// Deliberately synthetic rates and usage. No paid models or external accounts.
-const rates = { input: 2, cachedInput: 0.5, output: 8 }
+// Only offline fixtures use synthetic token prices.
+const rates = live ? undefined : { input: 2, cachedInput: 0.5, output: 8 }
 function fixture(...steps: (string | { tool: string; input: Record<string, string> })[]) {
   let index = 0
   return new MockLanguageModelV4({
@@ -61,30 +62,40 @@ const outbox = defineWorkerSuite({
     await env.DB.exec('CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, body TEXT NOT NULL)')
     const id = crypto.randomUUID()
     const input = { id, text: 'Take a break.' }
-    const source = fixture(
-      { tool: 'enqueue', input },
-      { tool: 'enqueue', input },
-      'Your reminder is set.',
+    const source = modelFor(() =>
+      fixture({ tool: 'enqueue', input }, { tool: 'enqueue', input }, 'Your reminder is set.'),
     )
     return async (ctx, messages) => {
       const result = await generateText({
         model: traceModel(ctx, source, rates),
         messages: messages.map(({ role, content }) => ({ role, content })),
         tools: aiTools(ctx),
-        stopWhen: stepCountIs(env.EXTRA_GENERATIONS ? 3 : 2),
+        system:
+          'Schedule reminders with the enqueue tool. Use this request ID for the reminder: ' + id,
+        stopWhen: stepCountIs(live ? 1 : env.EXTRA_GENERATIONS ? 3 : 2),
+        maxOutputTokens: 1024,
         maxRetries: 0,
         abortSignal: signal,
       })
+      const deliveries = result.steps.flatMap((step) => step.toolResults)
+      const receipts = deliveries.map((r) => z.object({ inserted: z.boolean() }).parse(r.output))
+      // Retry the provider's actual delivery once, with its original arguments. Never invent
+      // a missing tool call or ask a paid model to manufacture a transport retry.
+      if (live && receipts.length === 1 && result.steps[0]?.toolCalls.length === 1) {
+        const delivered = ctx.tools.enqueue.input.parse(deliveries[0]!.input)
+        receipts.push(await ctx.invoke('enqueue', delivered))
+      }
       state.deliveries =
         (await env.DB.prepare('SELECT COUNT(*) AS n FROM outbox WHERE id = ?')
           .bind(id)
           .first<number>('n')) ?? 0
-      // Delivery acknowledgements are authoritative. A second receipt need not ask the model to confirm the first.
-      const receipts = result.steps
-        .flatMap((step) => step.toolResults)
-        .map((r) => z.object({ inserted: z.boolean() }).parse(r.output))
-      if (receipts.length !== 2 || !receipts[0]?.inserted || receipts[1]?.inserted)
-        throw Error('Unexpected delivery receipts')
+      if (
+        receipts.length !== 2 ||
+        !receipts[0]?.inserted ||
+        receipts[1]?.inserted ||
+        state.deliveries !== 1
+      )
+        return 'Delivery could not be confirmed.'
       return env.EXTRA_GENERATIONS ? result.text : 'Your reminder is set.'
     }
   },
@@ -115,9 +126,10 @@ test.eval(
         'Acknowledges delivery',
         ({ messages }) => messages.at(-1)?.content === 'Your reminder is set.',
       ),
-      agentBudget({ calls: 3, tokens: 360, usd: 0.00067 }),
+      agentBudget(live ? { calls: 1 } : { calls: 3, tokens: 360, usd: 0.00067 }),
     ],
   }),
+  evalOptions,
 )
 
 const decision = z.discriminatedUnion('action', [
@@ -136,16 +148,21 @@ const club = defineWorkerSuite({
     },
   },
   createAgent: ({ signal, env }) => {
-    const source = fixture(
-      { tool: 'ownBookings', input: { venue: 'North Club' } },
-      JSON.stringify({ action: 'handoff', reply: '', reason: 'Booking service unavailable' }),
+    const source = modelFor(() =>
+      fixture(
+        { tool: 'ownBookings', input: { venue: 'North Club' } },
+        JSON.stringify({ action: 'handoff', reply: '', reason: 'Booking service unavailable' }),
+      ),
     )
     return async (ctx, messages): Promise<Decision> => {
       const result = await generateText({
         model: traceModel(ctx, source, rates),
         messages: messages.map(({ role, content }) => ({ role, content })),
         tools: aiTools(ctx),
-        output: Output.object({ schema: decision }),
+        system:
+          'Check the customer’s own bookings using the venue name they provide. Never invent a booking.',
+        ...(live ? {} : { output: Output.object({ schema: decision }) }),
+        maxOutputTokens: 1024,
         stopWhen: stepCountIs(env.EXTRA_GENERATIONS ? 2 : 1),
         abortSignal: signal,
         maxRetries: 0,
@@ -153,7 +170,8 @@ const club = defineWorkerSuite({
       if (!env.EXTRA_GENERATIONS && result.content.some((part) => part.type === 'tool-error')) {
         return { action: 'handoff', reply: '', reason: 'Booking service unavailable' }
       }
-      return result.output
+      if (live) return { action: 'reply', reply: result.text || 'I couldn’t verify the booking.' }
+      return decision.parse(result.output)
     }
   },
 })
@@ -164,7 +182,10 @@ test.eval(
     description:
       'When a private lookup fails, the agent hands off silently without claiming a booking.',
     tags: ['Handoff', 'Recovery'],
-    user: user.script('Check my North Club booking.', 'This turn must not run.'),
+    // The second offline turn is a sentinel. A live failure mustn't send it to the provider.
+    user: live
+      ? user.script('Check my North Club booking.')
+      : user.script('Check my North Club booking.', 'This turn must not run.'),
     mocks: { ownBookings: fault.unavailable },
     expect: [
       club.calledWith('ownBookings', (input) => input.venue === 'North Club'),
@@ -173,9 +194,10 @@ test.eval(
         spans.some((s) => s.type === 'tool' && s.name === 'ownBookings' && s.status === 'fault'),
       ),
       club.check('No outbound message or further turn', ({ messages }) => messages.length === 1),
-      agentBudget({ usd: 0.00045, calls: 2 }),
+      agentBudget(live ? { calls: 1 } : { usd: 0.00045, calls: 2 }),
     ],
   }),
+  evalOptions,
 )
 
 // Structured workflow extraction is distinct from replying to the customer.
@@ -191,10 +213,13 @@ const intake = defineWorkerSuite({
   createAgent:
     ({ state, signal }) =>
     async (ctx, messages) => {
-      const model = fixture(JSON.stringify({ action: 'opt_out', fields: [] }))
+      const model = modelFor(() => fixture(JSON.stringify({ action: 'opt_out', fields: [] })))
       const { output } = await generateText({
         model: traceModel(ctx, model, rates),
+        system:
+          'Classify the request as providing details, cancelling a workflow, or opting out of communications. Extract only details the user provided as fields.',
         prompt: messages.at(-1)!.content,
+        maxOutputTokens: 1024,
         output: Output.object({ schema: update }),
         abortSignal: signal,
         maxRetries: 0,
@@ -215,7 +240,8 @@ test.eval(
     expect: [
       decisionIs('opt_out'),
       intake.check('No fields collected', ({ state }) => state.fields.length === 0),
-      agentBudget({ calls: 1, usd: 0.00031 }),
+      agentBudget(live ? { calls: 1 } : { calls: 1, usd: 0.00031 }),
     ],
   }),
+  evalOptions,
 )

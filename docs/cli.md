@@ -2,6 +2,10 @@
 
 The CLI reads results from both the [Workers Vitest reporter](workers.md) and the [Node.js runner](node.md). Run these commands from the same project directory as your tests. Use `npx evalkit --help` to see every option.
 
+## Choose a model
+
+Run the Workers starter offline with `node evalkit-workers/demo.mjs`, or append `--live` for a single pass with your own model. For Node.js, use `npx evalkit init --live` to create `evalkit-live/`. Use `list --live` and `describe ID --live` to inspect cases. Use `run --live` to send provider requests. The [live guide](live.md) covers credentials, cost, and switching providers.
+
 ## Find a failure
 
 After the Workers demo, these commands show the latest run, the reminder tool calls, and the IDs of earlier runs.

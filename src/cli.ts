@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 import { parseArgs, inspect } from 'node:util'
 import { mkdir, readFile, writeFile, appendFile, rename, readdir, copyFile } from 'node:fs/promises'
-import { constants } from 'node:fs'
+import { constants, existsSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { tsImport } from 'tsx/esm/api'
+import type { LiveModelFactory, LiveProvider } from './ai.js'
 import {
   compare,
   summary,
@@ -18,7 +19,7 @@ import {
 
 const help = `evalkit · Local agent evaluations
 
-  init [--workers] [--skill]             Create starter evaluations and optional project skill
+  init [--workers | --live] [--skill]    Create a Workers or Node.js starter and optional skill
   skill                                  Install the project skill only
   list [file...]                         Discover scenarios (default evals/**/*.eval.ts)
   describe ID [file...]                  Show intent, mocks and checks
@@ -31,6 +32,7 @@ const help = `evalkit · Local agent evaluations
   compare [--against RUN]                Compare with baseline or a run ID
   report [--out FILE] [--against RUN]    Rebuild a portable report
 
+  --live       Use evalkit-live/ factories for list, describe or run (paid model requests on run)
   --version    Show the installed version
   --json       Emit one JSON value        --dir DIR     Storage (default .evalkit)
   --run RUN    Read a saved run           --iteration N Select a repetition
@@ -58,6 +60,7 @@ async function main() {
       version: { ...bool, short: 'v' },
       skill: bool,
       workers: bool,
+      live: bool,
       dir: string,
       run: string,
       id: string,
@@ -111,6 +114,12 @@ async function main() {
     return emit({ version }, version)
   }
   if (v.help || !command || command === 'help') return emit({ help }, help)
+  if (v.live && !['init', 'list', 'describe', 'run'].includes(command))
+    throw Error('Use --live with init, list, describe or run.')
+  if (v.workers && v.live && command === 'init')
+    throw Error('Use init --workers for both Worker modes, or init --live for Node.js.')
+  if (v.workers && command !== 'init')
+    throw Error('Run Worker scenarios with Vitest or node evalkit-workers/demo.mjs --live.')
   if (command === 'skill' || command === 'init') {
     const created: string[] = []
     if (command === 'init' && v.workers) {
@@ -118,6 +127,9 @@ async function main() {
       await mkdir(target)
       for (const name of [
         'agent.worker.ts',
+        'model.ts',
+        'runtime.ts',
+        'vitest.live.config.ts',
         'entry.ts',
         'vitest.config.ts',
         'tsconfig.json',
@@ -130,6 +142,15 @@ async function main() {
           flag: 'wx',
         })
         created.push(dest)
+      }
+    } else if (command === 'init' && v.live) {
+      await mkdir('evalkit-live')
+      for (const [source, target] of [
+        ['workers/model.ts', 'evalkit-live/model.ts'],
+        ['examples/live-starter.eval.ts', 'evalkit-live/starter.eval.ts'],
+      ] as const) {
+        await copyFile(new URL('../' + source, import.meta.url), target, constants.COPYFILE_EXCL)
+        created.push(target)
       }
     } else if (command === 'init') {
       await mkdir('evals', { recursive: true })
@@ -176,25 +197,59 @@ export default [suite.scenario({
             ],
             run: 'npx vitest run --config evalkit-workers/vitest.config.ts',
             demo: 'node evalkit-workers/demo.mjs',
+            live: 'node evalkit-workers/demo.mjs --live',
           }
-        : {}),
+        : v.live
+          ? { devDependencies: ['ai@^7.0.187'], run: 'npx evalkit run --live' }
+          : {}),
     })
   }
   if (command === 'history') return emit((await readdir(runs)).sort().reverse())
   if (['run', 'list', 'describe'].includes(command)) {
     const target = command === 'describe' ? args.shift() : v.id
+    const folder = v.live ? 'evalkit-live' : 'evals'
+    if (v.live && !existsSync(folder) && (!args.length || command === 'run'))
+      throw Error('Run evalkit init --live first to create the Node.js starter in evalkit-live/.')
     const files = args.length
       ? args
-      : (await readdir('evals', { recursive: true }))
+      : (await readdir(folder, { recursive: true }))
           .filter((f) => f.endsWith('.eval.ts'))
           .sort()
-          .map((f) => join('evals', f))
+          .map((f) => join(folder, f))
+    let createModel: LiveModelFactory = () => {
+      throw Error('Create the live model inside createAgent so listing scenarios stays offline.')
+    }
+    let redact: ((key: string, value: unknown) => unknown) | undefined
+    if (v.live && command === 'run') {
+      const { liveSettings, redactKey } = await import('./ai.js')
+      const config = await tsImport(
+        pathToFileURL(resolve(folder, 'model.ts')).href,
+        import.meta.url,
+      )
+      const provider: LiveProvider = config.provider ?? config.default?.provider
+      if (typeof provider?.createModel !== 'function')
+        throw Error('Export a provider with createModel from evalkit-live/model.ts.')
+      const { modelId, apiKey } = liveSettings(provider, process.env)
+      createModel = () => provider.createModel(modelId, apiKey)
+      redact = redactKey(apiKey)
+      console.error('Live evals · ' + modelId + ' · provider charges may apply')
+    }
     const tests: Evaluation[] = []
     for (const file of files) {
       const mod = await tsImport(pathToFileURL(resolve(file)).href, import.meta.url)
-      const items = mod.default?.default ?? mod.default
+      const entry = mod.default?.default ?? mod.default
+      if (v.live && typeof entry !== 'function')
+        throw Error(
+          file + ' must default-export a scenario factory accepting createModel for --live.',
+        )
+      const items = v.live ? await entry(createModel) : entry
       if (!Array.isArray(items) || items.some((t) => typeof t?.run !== 'function'))
-        throw Error(file + ' must default-export an array of scenarios')
+        throw Error(
+          file +
+            (v.live
+              ? ' must return an array of scenarios'
+              : ' must default-export an array of scenarios'),
+        )
       tests.push(...items)
     }
     if (new Set(tests.map((t) => t.id)).size !== tests.length) throw Error('Duplicate scenario IDs')
@@ -220,7 +275,7 @@ export default [suite.scenario({
     }
     const baseline = v.against ? await load(v.against) : undefined
     const repeat = positive(v.repeat, 1),
-      concurrency = positive(v.concurrency, 4),
+      concurrency = positive(v.concurrency, v.live ? 1 : 4),
       timeoutMs = positive(v.timeout, 60000)
     const start = performance.now(),
       started = new Date().toISOString(),
@@ -251,7 +306,8 @@ export default [suite.scenario({
         const result = await test.run({
           iteration: (index % repeat) + 1,
           timeoutMs,
-          cacheDir: v['no-cache'] ? false : join(dir, 'cache'),
+          cacheDir: v.live || v['no-cache'] ? false : join(dir, 'cache'),
+          ...(redact ? { redact } : {}),
         })
         results[index] = result
         writes = writes.then(() => appendFile(output, fmt(result) + '\n'))

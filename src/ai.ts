@@ -223,3 +223,31 @@ export function traceModel(
     },
   })
 }
+
+/** An AI SDK 7 provider shared by the Node and Workers starters. */
+export interface LiveProvider {
+  /** Only this origin can receive outbound requests in the Workers starter. */
+  origin: string
+  /** Set to null for a provider that requires no key, such as a local model. */
+  apiKeyEnv: string | null
+  createModel(modelId: string, apiKey: string): Parameters<typeof traceModel>[1]
+}
+
+/** Read only the two settings needed by the provider. Never include these in scenario state. */
+export function liveSettings(provider: LiveProvider, env: Record<string, string | undefined>) {
+  const modelId = env.EVAL_AGENT_MODEL?.trim()
+  if (!modelId) throw Error('Set EVAL_AGENT_MODEL to the model ID for this live run.')
+  const apiKey = provider.apiKeyEnv ? env[provider.apiKeyEnv]?.trim() : ''
+  if (provider.apiKeyEnv && !apiKey)
+    throw Error('Set ' + provider.apiKeyEnv + ' for this live run.')
+  return { modelId, apiKey: apiKey ?? '' }
+}
+
+/** Remove the configured API key from captured strings, including provider error messages. */
+export function redactKey(apiKey: string) {
+  return (_key: string, value: unknown) =>
+    apiKey && typeof value === 'string' ? value.replaceAll(apiKey, '[redacted]') : value
+}
+
+/** Receives a fresh model when the scenario starts. Metadata discovery never needs a key. */
+export type LiveModelFactory = () => ReturnType<LiveProvider['createModel']>

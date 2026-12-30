@@ -6,11 +6,13 @@ import assert from 'node:assert/strict'
 
 const dir = mkdtempSync(join(tmpdir(), 'evalkit-consumer-'))
 try {
-  const [pkg] = JSON.parse(
+  const packed = JSON.parse(
     execFileSync('npm', ['pack', '--pack-destination', dir, '--json', '--ignore-scripts'], {
       encoding: 'utf8',
     }),
   )
+  // npm 11 returns an array, npm 12 keys the result by package name.
+  const [pkg] = Object.values(packed)
   assert.equal(pkg.name, '@leitware/evalkit')
   for (const { path } of pkg.files)
     assert.match(
@@ -25,6 +27,10 @@ try {
     'dist/notices.txt',
     'skills/evalkit/SKILL.md',
     'workers/entry.ts',
+    'workers/model.ts',
+    'workers/runtime.ts',
+    'workers/vitest.live.config.ts',
+    'examples/live-starter.eval.ts',
   ])
     assert(
       pkg.files.some((file) => file.path === path),
@@ -52,7 +58,18 @@ try {
   assert.equal(run.passed, 1)
   assert.match(readFileSync(join(dir, run.report), 'utf8'), /Echoes a greeting/)
   assert.equal(cli('inspect', 'echo').status, 'passed')
-  cli('init', '--workers')
+  const workers = cli('init', '--workers')
+  assert.equal(workers.live, 'node evalkit-workers/demo.mjs --live')
+  assert.match(
+    readFileSync(join(dir, 'evalkit-workers/vitest.config.ts'), 'utf8'),
+    /evalkit-workers\/\*\.worker\.ts/,
+  )
+  const live = cli('init', '--live')
+  assert.equal(live.run, 'npx evalkit run --live')
+  assert.equal(
+    readFileSync(join(dir, 'evalkit-live/model.ts'), 'utf8'),
+    readFileSync(join(dir, 'evalkit-workers/model.ts'), 'utf8'),
+  )
   assert.match(
     readFileSync(join(dir, 'evalkit-workers/agent.worker.ts'), 'utf8'),
     /@leitware\/evalkit\/cloudflare/,

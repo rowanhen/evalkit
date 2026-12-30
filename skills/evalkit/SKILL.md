@@ -19,6 +19,12 @@ Prefer the app's existing Cloudflare Vitest project, fixture models, typed bindi
 - In the source checkout `npm run demo:workers` reproduces two budget failures and their fixes.
 - When the application owns the conversation loop, use `defineConversation` to collect observed turns and state. Each turn carries the actual user input, decision and observed tool or model events. Preserve private decisions, compare the visible transcript with what was sent and check action order and data access independently. Mark saved runs with `recordedAt`. Leave missing usage and timings unknown.
 
+## Live models
+
+Use `node evalkit-workers/demo.mjs --live` only for intended live requests. The live config routes POST requests to the origin in `evalkit-workers/model.ts`. The default uses Vercel AI Gateway with `EVAL_AGENT_MODEL` and `AI_GATEWAY_API_KEY`. Replace the adapter for direct AI SDK providers. In Workers, import `modelFor` and `evalOptions` from `./runtime.js`. Use `modelFor(() => fixture())` inside the agent and pass `evalOptions` to `test.eval`. Offline fixture rates do not apply to live usage.
+
+For Node.js, `init --live` creates `evalkit-live/model.ts` and a starter. Use `list --live` and `describe ID --live` before `run --live`. Live files default-export a function accepting a model factory. Call it inside `createAgent`. Live requests can send user content and incur provider charges. Never record keys in reports or commit them.
+
 ## Discover and author
 
 Inspect the agent's construction, dependencies, actual tool schemas, tests and existing eval files. Even listing scenarios imports executable TypeScript. Check files and model configuration before running unfamiliar code. Managed tool stubs cover only calls through the evaluation context. Custom functions, models and imports may perform real I/O.

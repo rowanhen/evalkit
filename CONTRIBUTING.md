@@ -5,6 +5,7 @@ Use Node.js 24 and npm 11 to match CI. From a fresh clone, run `npm ci`, then `n
 | Command | Purpose |
 | --- | --- |
 | `npm run demo:workers` | Compare three Workers scenarios with local D1, KV, and scripted AI SDK responses |
+| `npm run test:live` | Test both live starters against a local server with synthetic credentials |
 | `npm run demo` | Compare two versions of a personal assistant over 15 scenarios |
 | `npm run test:workers:report` | Check the Workers comparison offline in installed Chrome |
 | `npm run test:report` | Check the assistant report and reduced motion in installed Chrome |

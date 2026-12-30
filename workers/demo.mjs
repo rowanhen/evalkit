@@ -5,6 +5,24 @@ const config = fileURLToPath(new URL('./vitest.config.ts', import.meta.url))
 import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { readFileSync, existsSync } from 'node:fs'
+const argsIn = process.argv.slice(2)
+if (argsIn[0] === '--live') {
+  const liveConfig = fileURLToPath(new URL('./vitest.live.config.ts', import.meta.url))
+  if (argsIn.length !== 1 && !(argsIn.length === 3 && argsIn[1] === '-t' && argsIn[2]?.trim()))
+    throw Error('Usage: node demo.mjs --live [-t <test name>]')
+  // A real run can fail. Preserve Vitest's output, status and saved report.
+  const child = spawnSync(
+    process.execPath,
+    [vitest, 'run', '--config', liveConfig, ...argsIn.slice(1)],
+    {
+      stdio: 'inherit',
+    },
+  )
+  if (child.error) throw child.error
+  process.exit(child.status ?? 1)
+}
+if (argsIn.length) throw Error('Usage: node demo.mjs [--live [-t <test name>]]')
+
 function command(args, code = 0, env = process.env) {
   const child = spawnSync(process.execPath, args, { encoding: 'utf8', env })
   if (child.error) throw child.error
