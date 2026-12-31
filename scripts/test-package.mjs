@@ -27,6 +27,11 @@ try {
     'dist/notices.txt',
     'skills/evalkit/SKILL.md',
     'workers/entry.ts',
+    'dist/agents.d.ts',
+    'workers/agents/entry.ts',
+    'workers/agents/memory.worker.ts',
+    'workers/agents/vitest.config.ts',
+    'workers/agents/tsconfig.json',
     'workers/model.ts',
     'workers/runtime.ts',
     'workers/vitest.live.config.ts',
@@ -64,6 +69,16 @@ try {
     readFileSync(join(dir, 'evalkit-workers/vitest.config.ts'), 'utf8'),
     /evalkit-workers\/\*\.worker\.ts/,
   )
+  const agents = cli('init', '--agents')
+  assert.equal(agents.run, 'npx vitest run --config evalkit-agents/vitest.config.ts')
+  assert.match(
+    readFileSync(join(dir, 'evalkit-agents/vitest.config.ts'), 'utf8'),
+    /evalkit-agents\/\*\.worker\.ts/,
+  )
+  assert.match(
+    readFileSync(join(dir, 'evalkit-agents/memory.worker.ts'), 'utf8'),
+    /defineAgentSuite/,
+  )
   const live = cli('init', '--live')
   assert.equal(live.run, 'npx evalkit run --live')
   assert.equal(
@@ -74,7 +89,9 @@ try {
     readFileSync(join(dir, 'evalkit-workers/agent.worker.ts'), 'utf8'),
     /@leitware\/evalkit\/cloudflare/,
   )
-  console.log('Installed package, CLI, skill, Workers starter and offline report passed')
+  console.log(
+    'Installed package, CLI, skill, Workers and Agents starters and offline report passed',
+  )
 } finally {
   rmSync(dir, { recursive: true, force: true })
 }

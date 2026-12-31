@@ -1,7 +1,7 @@
 {
   "name": "@leitware/evalkit",
-  "version": "0.2.0",
-  "description": "Typed agent evaluations for Cloudflare Workers, the Vercel AI SDK and Vitest with local traces and offline HTML reports.",
+  "version": "0.3.0",
+  "description": "Test Cloudflare Agents SDK and AI SDK apps on Workers with Vitest. Inspect persistent state, tool calls and streaming usage in offline HTML reports.",
   "type": "module",
   "engines": {
     "node": ">=22.12"
@@ -25,7 +25,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json && node viewer/build.mjs",
     "check": "tsc --noEmit",
-    "test": "npm run build && npm run check && vitest run tests/ && npm run workers:check && node scripts/test-live.mjs",
+    "test": "npm run build && npm run check && vitest run tests/ && npm run workers:check && npm run agents:check && node scripts/test-live.mjs",
     "demo": "npm run build && node examples/demo.mjs",
     "prepack": "npm run build",
     "test:report": "npm run demo && node tests/browser.mjs && node tests/motion.mjs",
@@ -34,7 +34,9 @@
     "workers:check": "tsc --noEmit -p workers/tsconfig.json && vitest run --config workers/vitest.config.ts",
     "test:workers:report": "npm run demo:workers && node tests/worker-report.mjs",
     "release:plan": "node scripts/release.mjs --dry-run",
-    "test:live": "npm run build && node scripts/test-live.mjs"
+    "test:live": "npm run build && node scripts/test-live.mjs",
+    "agents:check": "tsc --noEmit -p workers/agents/tsconfig.json && vitest run --config workers/agents/vitest.config.ts",
+    "test:agents": "npm run build && npm run agents:check"
   },
   "dependencies": {
     "tsx": "^4.23.16",
@@ -48,6 +50,7 @@
     "@types/node": "^24.19.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "agents": "^0.39.0",
     "ai": "^7.1.21",
     "esbuild": "^0.28.2",
     "lucide-react": "^1.96.0",
@@ -90,7 +93,9 @@
     "cloudflare-workers",
     "vitest",
     "ai-sdk",
-    "typescript"
+    "typescript",
+    "cloudflare-agents",
+    "durable-objects"
   ],
   "types": "./dist/index.d.ts"
 }

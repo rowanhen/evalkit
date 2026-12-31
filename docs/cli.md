@@ -2,6 +2,8 @@
 
 The CLI reads results from both the [Workers Vitest reporter](workers.md) and the [Node.js runner](node.md). Run these commands from the same project directory as your tests. Use `npx evalkit --help` to see every option.
 
+For [Cloudflare Agents SDK tests](agents.md), run `npx evalkit init --agents` and `npx vitest run --config evalkit-agents/vitest.config.ts`. Inspect a saved turn with `npx evalkit inspect memory.restart --section state`.
+
 ## Choose a model
 
 Run the Workers starter offline with `node evalkit-workers/demo.mjs`, or append `--live` for a single pass with your own model. For Node.js, use `npx evalkit init --live` to create `evalkit-live/`. Use `list --live` and `describe ID --live` to inspect cases. Use `run --live` to send provider requests. The [live guide](live.md) covers credentials, cost, and switching providers.

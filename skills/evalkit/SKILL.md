@@ -1,6 +1,6 @@
 ---
 name: evalkit
-description: Author, run and diagnose local TypeScript agent evaluations with @leitware/evalkit. Use for Cloudflare Workers, D1, KV, Vercel AI SDK cost checks, testing tool selection and failure recovery, simulating users, evaluating voice, reviewing offline traces or comparing agent changes.
+description: Author, run and diagnose local TypeScript agent evaluations with @leitware/evalkit. Use for Cloudflare Workers, Agents SDK, Durable Objects, D1, KV, Vercel AI SDK cost checks, testing tool selection and failure recovery, simulating users, evaluating voice, reviewing offline traces or comparing agent changes.
 ---
 
 # Evalkit
@@ -13,11 +13,15 @@ Prefer the app's existing Cloudflare Vitest project, fixture models, typed bindi
 
 - Use `@leitware/evalkit/cloudflare` in workerd. Register scenarios with `test.eval` from `@leitware/evalkit/vitest`. Keep `evalReporter()` from `@leitware/evalkit/reporter` on the Node side in Vitest's reporters. Set `fixturePricing: true` for fully synthetic runs. Use local Miniflare bindings and block outbound requests during offline tests.
 - Use `defineWorkerSuite` with `bindings: () => ({ DB: env.DB })`. Keep bindings and secrets out of serialised state. Verify actual side effects through local bindings. Retry an event with the same ID and check for exactly one write. Use `kvCache` with a dedicated test namespace for repeated judge or simulator requests.
-- Preserve existing agent code. Wrap its injected non-streaming SDK model once with `traceModel(ctx, model, rates)`. For individual tools, use `aiTool(ctx, name)` to preserve the app's schema and return types. Check arguments and tool availability across steps. The limits in `agentBudget({ calls, tokens, usd })` are assertions after execution. Missing pricing cannot establish a dollar budget. Distinguish synthetic rates from provider spend.
+- Preserve existing agent code. Wrap the model passed to `generateText` or `streamText` once with `traceModel(ctx, model, rates)`. Consume the stream before returning to capture usage. For individual tools, use `aiTool(ctx, name)` to preserve the app's schema and return types. Check arguments and tool availability across steps. The limits in `agentBudget({ calls, tokens, usd })` are assertions after execution. Missing pricing cannot establish a dollar budget. Distinguish synthetic rates from provider spend.
 - For scheduled delivery use `user.scheduled(event)`. Check that no user turn was fabricated. Convert structured decisions with `inboxDecision`. For a handoff, ignore, workflow or opt out, assert `decisionIs(action)`, no new public message, and relevant state effects. Check the terminal agent span for the internal reason or workflow ID.
 - Run `npx --no-install vitest run --config evalkit-workers/vitest.config.ts` and use `-t` to focus on a behaviour name. Worker tests use Vitest discovery. Query the saved run via `summary`, `failures`, `inspect`, `compare` and `report`. Save IDs before reruns. Compare the same cases and look at per-case cost changes, including unchanged outcomes. Keep any ordinary Vitest failures visible in the summary.
 - In the source checkout `npm run demo:workers` reproduces two budget failures and their fixes.
 - When the application owns the conversation loop, use `defineConversation` to collect observed turns and state. Each turn carries the actual user input, decision and observed tool or model events. Preserve private decisions, compare the visible transcript with what was sent and check action order and data access independently. Mark saved runs with `recordedAt`. Leave missing usage and timings unknown.
+
+## Cloudflare Agents SDK
+
+Use `init --agents` for a separate local starter and `npx --no-install vitest run --config evalkit-agents/vitest.config.ts`. In `defineAgentSuite`, pass the generated name to `getAgentByName` and expose only selected JSON-safe fields via `snapshot`. To check persistence, supply `evictBetweenTurns: evictDurableObject` and compare `state.turns` before and after restart. Use scripted `sessions` to check user isolation. Check pending jobs independently from their delivery.
 
 ## Live models
 

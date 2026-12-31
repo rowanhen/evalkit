@@ -169,54 +169,117 @@ export function aiAgent<T extends Tools>(settings: AgentSettings<T>): Agent<T> {
   }
 }
 
-/** Instrument an existing generateText-based agent at its model injection point.
- * No prompts, provider credentials or private reasoning are captured by this wrapper. */
+type ProviderModel = Parameters<typeof wrapLanguageModel>[0]['model']
+type WrappedModel = ReturnType<typeof wrapLanguageModel>
+type ProviderUsage = Awaited<ReturnType<WrappedModel['doGenerate']>>['usage']
+
+function providerPrice({ inputTokens, outputTokens }: ProviderUsage, rates?: Rates) {
+  return price(
+    {
+      inputTokens: inputTokens.total,
+      outputTokens: outputTokens.total,
+      totalTokens: undefined,
+      inputTokenDetails: {
+        cacheReadTokens: inputTokens.cacheRead,
+        cacheWriteTokens: inputTokens.cacheWrite,
+        noCacheTokens: inputTokens.noCache,
+      },
+      outputTokenDetails: {
+        textTokens: outputTokens.text,
+        reasoningTokens: outputTokens.reasoning,
+      },
+    },
+    rates,
+  )
+}
+
+/** Instrument generateText and streamText without recording provider payloads or private reasoning. */
 export function traceModel(
   ctx: Trace,
-  model: Parameters<typeof wrapLanguageModel>[0]['model'],
+  model: ProviderModel,
   rates?: Rates,
 ): ReturnType<typeof wrapLanguageModel> {
+  function start(params: Parameters<WrappedModel['doGenerate']>[0]) {
+    return ctx.start('model', model.modelId, {
+      provider: model.provider,
+      messages: params.prompt.length,
+      tools: params.tools?.map((t) => t.name) ?? [],
+    })
+  }
   return wrapLanguageModel({
     model,
     middleware: {
       specificationVersion: 'v4',
       async wrapGenerate({ doGenerate, params }) {
-        const span = ctx.start('model', model.modelId, {
-          provider: model.provider,
-          messages: params.prompt.length,
-          tools: params.tools?.map((t) => t.name) ?? [],
-        })
+        const span = start(params)
         try {
           const result = await doGenerate()
-          const { inputTokens, outputTokens } = result.usage
-          const usage = price(
-            {
-              inputTokens: inputTokens.total,
-              outputTokens: outputTokens.total,
-              totalTokens: undefined,
-              inputTokenDetails: {
-                cacheReadTokens: inputTokens.cacheRead,
-                cacheWriteTokens: inputTokens.cacheWrite,
-                noCacheTokens: inputTokens.noCache,
-              },
-              outputTokenDetails: {
-                textTokens: outputTokens.text,
-                reasoningTokens: outputTokens.reasoning,
-              },
-            },
-            rates,
-          )
           const tools = result.content.flatMap((p) => (p.type === 'tool-call' ? [p.toolName] : []))
           ctx.end(
             span,
             { finish: result.finishReason.unified, tools },
             result.finishReason.unified === 'error' ? 'error' : 'ok',
-            usage,
+            providerPrice(result.usage, rates),
           )
           return result
         } catch (error) {
           ctx.end(span, 'Model generation failed', 'error')
           // Keep the provider error and retry metadata intact for the app's SDK loop.
+          throw error
+        }
+      },
+      async wrapStream({ doStream, params }) {
+        const span = start(params)
+        const started = performance.now()
+        const tools: string[] = []
+        let firstTextMs: number | undefined
+        let sawError = false
+        const fail = (reason: string) => {
+          if (span.status === 'running') ctx.end(span, reason, 'error')
+        }
+        try {
+          const result = await doStream()
+          const reader = result.stream.getReader()
+          // Read only on demand. Forward the original chunks and cancellation reason unchanged.
+          const stream: typeof result.stream = new ReadableStream(
+            {
+              async pull(controller) {
+                try {
+                  const { done, value } = await reader.read()
+                  if (done) {
+                    fail('Stream ended without a finish event')
+                    controller.close()
+                    return
+                  }
+                  if (value.type === 'error') sawError = true
+                  if (value.type === 'tool-call') tools.push(value.toolName)
+                  if (value.type === 'text-delta' && value.delta && firstTextMs === undefined)
+                    firstTextMs = Math.round(performance.now() - started)
+                  if (value.type === 'finish' && span.status === 'running') {
+                    const finish = value.finishReason.unified
+                    ctx.end(
+                      span,
+                      { finish, tools, streaming: true, firstTextMs },
+                      sawError || finish === 'error' ? 'error' : 'ok',
+                      providerPrice(value.usage, rates),
+                    )
+                  }
+                  controller.enqueue(value)
+                } catch (error) {
+                  fail('Model stream failed')
+                  controller.error(error)
+                }
+              },
+              cancel(reason) {
+                fail('Model stream cancelled')
+                return reader.cancel(reason)
+              },
+            },
+            { highWaterMark: 0 },
+          )
+          return { ...result, stream }
+        } catch (error) {
+          fail('Model stream failed')
           throw error
         }
       },

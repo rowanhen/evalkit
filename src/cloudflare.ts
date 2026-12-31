@@ -34,3 +34,5 @@ export function kvCache(binding: ResponseCache, prefix = 'evalkit:v1:'): Respons
     put: (key, value) => binding.put(prefix + key, value),
   }
 }
+
+export { defineAgentSuite, type AgentHistory } from './agents.js'

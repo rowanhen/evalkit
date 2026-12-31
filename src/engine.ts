@@ -248,8 +248,10 @@ async function execute<T extends Tools, S>(
       const content = await spec.user.next(structuredClone(messages), ask)
       if (content === null) break
       if (!content.trim()) throw Error('Empty user message')
+      const session = suite.sessions?.[i]
+      const label = session ? { session } : {}
       if (!spec.user.trigger)
-        messages.push({ role: 'user', content, id: 'm' + (messages.length + 1) })
+        messages.push({ role: 'user', content, id: 'm' + (messages.length + 1), ...label })
       phase = 'agent'
       const answer = await root.child(suite.name, content, async (ctx) => {
         const response = await agent(ctx, structuredClone(messages))
@@ -259,6 +261,7 @@ async function execute<T extends Tools, S>(
       messages.push({
         role: 'assistant',
         content: typeof answer === 'string' ? answer : answer.reply,
+        ...label,
         id: 'm' + (messages.length + 1),
       })
       if (failures.length) return

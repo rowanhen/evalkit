@@ -82,13 +82,39 @@ Import the helpers from `@leitware/evalkit/ai`. Use one instrumentation path for
 
 | If your app needs to… | Use |
 | --- | --- |
-| Trace an existing non-streaming `generateText` call | `traceModel(ctx, model, rates)` with a `LanguageModelV4`. Omit `rates` if you only need calls and tokens. |
+| Trace `generateText` or [`streamText`](#trace-a-streaming-response) | `traceModel(ctx, model, rates)` with a `LanguageModelV4`. Omit `rates` if you only need calls and tokens. |
 | Replace one tool with a typed mock | `aiTool(ctx, 'lookupOrder')` in the app’s tool set. |
 | Supply every tool declared in the suite | `aiTools(ctx)`. Define each tool’s behaviour in the scenario’s `mocks`. |
 | Build a new tool loop | `aiAgent<typeof tools>({ model, instructions, tools: ['lookupOrder'] })`. The adapter records each step. |
 | Test an app that already owns the conversation loop | [Return observed turns with `defineConversation`](#use-an-existing-conversation-runner). |
 
 `agentBudget` checks recorded calls, tokens, and estimated USD after the scenario runs, including subagents. It cannot stop charges. Pass prices per million tokens as `{ input, cachedInput, output }`. A missing price or usage record makes the corresponding cost check inconclusive. Judges and simulated users contribute separately to overall usage.
+
+### Trace a streaming response
+
+Use `traceModel` at the point where your app calls `streamText`. Consume the stream inside the turn so the provider can report its final usage.
+
+```ts
+import { streamText } from 'ai'
+import { traceModel } from '@leitware/evalkit/ai'
+import type { Trace } from '@leitware/evalkit/cloudflare'
+
+async function reply(ctx: Trace, model: Parameters<typeof traceModel>[1], prompt: string) {
+  const result = streamText({
+    model: traceModel(ctx, model),
+    prompt,
+    abortSignal: ctx.signal,
+    maxRetries: 0,
+  })
+  let text = ''
+  for await (const chunk of result.textStream) text += chunk
+  return text
+}
+```
+
+Open **Trace** and expand the model call. `firstTextMs` measures time from starting the call to reading the first nonempty text delta. It includes any delay before your app starts reading. Tool-only streams can omit this field. The span also records tool names, finish reason and final usage. A cancelled stream or a missing finish event leaves usage incomplete. An error event marks the span as an error even if the provider later reports usage.
+
+The model wrapper leaves prompt bodies, raw chunks and reasoning out of the span. The conversation still includes the reply your agent returns. For streaming through an existing 0.2 Workers starter, update the success response in `vitest.config.ts` to pass `response.body` into `new Response` directly. The earlier starter buffered the entire response.
 
 ### Check side effects and failures
 

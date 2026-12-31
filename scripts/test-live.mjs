@@ -34,6 +34,26 @@ const server = createServer(async (req, res) => {
   }
   const prompt = JSON.stringify(request.prompt)
   if (req.url === '/v1/chat/completions') {
+    if (request.stream) {
+      res.setHeader('content-type', 'text/event-stream')
+      for (const content of ['Good', ' morning', null]) {
+        const chunk = {
+          id: 'chatcmpl-local',
+          created: 1000,
+          object: 'chat.completion.chunk',
+          model: request.model,
+          choices: [
+            { index: 0, delta: content ? { content } : {}, finish_reason: content ? null : 'stop' },
+          ],
+          ...(content
+            ? {}
+            : { usage: { prompt_tokens: 18, completion_tokens: 6, total_tokens: 24 } }),
+        }
+        res.write('data: ' + JSON.stringify(chunk) + '\n\n')
+      }
+      res.end('data: [DONE]\n\n')
+      return
+    }
     res.end(
       JSON.stringify({
         id: 'chatcmpl-local',
@@ -213,13 +233,49 @@ export const provider = {
     assert.equal(request.request.model, 'direct-test')
     assert.equal(request.headers.authorization, 'Bearer ' + key)
   }
+  // Exercise a streamed response through the generated Workers config and a real SDK adapter.
+  write(
+    'evalkit-workers/stream.worker.ts',
+    `
+import { streamText } from 'ai'
+import { defineWorkerSuite, user, agentBudget } from '@leitware/evalkit/cloudflare'
+import { traceModel } from '@leitware/evalkit/ai'
+import { test } from '@leitware/evalkit/vitest'
+import { modelFor, evalOptions } from './runtime.js'
+const suite = defineWorkerSuite({
+  name: 'Greeting', tools: {}, state: () => ({}), bindings: () => ({}),
+  createAgent: () => async ctx => {
+    const model = modelFor(() => { throw Error('Expected the local streaming provider') })
+    const result = streamText({ model: traceModel(ctx, model), prompt: 'Greet me.', abortSignal: ctx.signal, maxRetries: 0 })
+    let reply = ''
+    for await (const chunk of result.textStream) reply += chunk
+    return reply
+  },
+})
+test.eval(suite.scenario({
+  id: 'stream.greeting', name: 'Streams a morning greeting',
+  description: 'When the user asks for a greeting, the agent streams the full reply.',
+  user: user.script('Greet me.'),
+  expect: [
+    suite.check('Complete reply', ({messages}) => messages.at(-1)?.content === 'Good morning'),
+    agentBudget({calls: 1, tokens: 24}),
+  ],
+}), evalOptions)
+`,
+  )
+  await run([demo, '--live', '-t', 'morning greeting'], 0, directEnv)
+  const [streamed] = results()
+  assert.equal(streamed.usage.output, 6)
+  assert.equal(streamed.spans.find((s) => s.type === 'model').output.streaming, true)
+  assert.equal(requests.at(-1).request.stream, true)
+  assert.equal(requests.length, 13)
   // A bad allowlist must not let the Worker send the key to another origin.
   write(
     'evalkit-workers/model.ts',
     direct.replace(`origin: '${origin}'`, `origin: 'https://example.invalid'`),
   )
   await run([demo, '--live', '-t', 'opt out'], 1, directEnv)
-  assert.equal(requests.length, 12)
+  assert.equal(requests.length, 13)
   assert.equal(results()[0].status, 'error')
   console.log('Live Workers and Node starters passed with two local AI SDK transports')
 } finally {

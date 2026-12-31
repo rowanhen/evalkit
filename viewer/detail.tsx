@@ -185,7 +185,9 @@ export function Detail({
                   return (
                     <Message align={m.role === 'user' ? 'end' : 'start'} id={m.id} key={m.id}>
                       <MessageContent>
-                        <MessageHeader>{m.role === 'user' ? 'User' : 'Assistant'}</MessageHeader>
+                        <MessageHeader>
+                          {m.role === 'user' ? (m.session ?? 'User') : 'Assistant'}
+                        </MessageHeader>
                         {!!calls.length && (
                           <Trace>
                             {calls.map((s) => (

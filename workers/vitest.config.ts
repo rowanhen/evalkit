@@ -48,7 +48,7 @@ export function workerConfig(live?: Live) {
                 { status },
               )
             }
-            return new Response(await response.arrayBuffer(), {
+            return new Response(response.body, {
               headers: {
                 'content-type': response.headers.get('content-type') ?? 'application/json',
               },

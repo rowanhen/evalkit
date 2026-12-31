@@ -1,6 +1,6 @@
 # Evalkit
 
-Test AI agents on **Cloudflare Workers** with the **Vercel AI SDK** and Vitest. Run the same scenarios offline or with your own model. Compare tool calls, D1 writes, and token usage in a single HTML report.
+Test agents on **Cloudflare Workers** with **Vitest**. Check [Cloudflare Agents SDK memory](#test-a-stateful-cloudflare-agent) across restarts or run [Vercel AI SDK evals](#run-the-same-evals-with-your-model) with your own model. Inspect conversations, state and costs in one HTML report.
 
 ## Try the Workers demo
 
@@ -35,9 +35,19 @@ node evalkit-workers/demo.mjs --live
 
 This runs the three cases once and reports the actual results. [Use a direct AI SDK provider, run your own Node.js scenarios, or upgrade a 0.1 starter](https://github.com/rowanhen/evalkit/blob/main/docs/live.md).
 
+## Test a stateful Cloudflare Agent
+
+```sh
+npm install -D @leitware/evalkit "agents@^0.39.0" vitest@5 @cloudflare/vitest-plugin@1
+npx evalkit init --agents
+npx vitest run --config evalkit-agents/vitest.config.ts
+```
+
+This separate starter runs a real Agents SDK class locally. It checks memory after Durable Object eviction, keeps two users’ preferences separate and catches duplicate reminders. It makes no model calls. [Connect your own agent](https://github.com/rowanhen/evalkit/blob/main/docs/agents.md).
+
 ## Test your own agent
 
-Open `evalkit-workers/agent.worker.ts` and [add an order lookup that times out](https://github.com/rowanhen/evalkit/blob/main/docs/workers.md#add-a-scenario-to-the-starter). Then replace the sample agent with yours. Wrap its model with `traceModel` and pass `aiTools(ctx)` to `generateText` to test with mocked tools.
+Open `evalkit-workers/agent.worker.ts` and [add an order lookup that times out](https://github.com/rowanhen/evalkit/blob/main/docs/workers.md#add-a-scenario-to-the-starter). Then replace the sample agent with yours. Use `traceModel` with `generateText` or [`streamText`](https://github.com/rowanhen/evalkit/blob/main/docs/workers.md#trace-a-streaming-response) and pass `aiTools(ctx)` for mocked tools.
 
 Run edited scenarios offline with Vitest. The offline comparison expects the original three scenarios.
 

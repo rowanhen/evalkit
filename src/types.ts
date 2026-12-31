@@ -1,6 +1,6 @@
 import type { z } from 'zod'
 
-export type Message = { id: string; role: 'user' | 'assistant'; content: string }
+export type Message = { id: string; session?: string; role: 'user' | 'assistant'; content: string }
 export type Status = 'passed' | 'failed' | 'error' | 'inconclusive'
 export type Kind =
   | 'mock'
@@ -171,6 +171,8 @@ export interface Scenario<T extends Tools, S> extends ScenarioText {
   expect: readonly Check<S>[]
 }
 export interface Suite<T extends Tools, S> {
+  /** Optional per-turn labels for multi-session reports. */
+  sessions?: readonly string[]
   name: string
   tools: T
   state: () => S

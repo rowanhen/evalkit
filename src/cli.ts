@@ -19,7 +19,7 @@ import {
 
 const help = `evalkit · Local agent evaluations
 
-  init [--workers | --live] [--skill]    Create a Workers or Node.js starter and optional skill
+  init [--workers | --agents | --live] [--skill]  Create a starter and optional skill
   skill                                  Install the project skill only
   list [file...]                         Discover scenarios (default evals/**/*.eval.ts)
   describe ID [file...]                  Show intent, mocks and checks
@@ -60,6 +60,7 @@ async function main() {
       version: { ...bool, short: 'v' },
       skill: bool,
       workers: bool,
+      agents: bool,
       live: bool,
       dir: string,
       run: string,
@@ -116,31 +117,44 @@ async function main() {
   if (v.help || !command || command === 'help') return emit({ help }, help)
   if (v.live && !['init', 'list', 'describe', 'run'].includes(command))
     throw Error('Use --live with init, list, describe or run.')
+  if (v.agents && (command !== 'init' || v.live || v.workers))
+    throw Error('Use init --agents for the standalone Cloudflare Agents SDK starter.')
   if (v.workers && v.live && command === 'init')
     throw Error('Use init --workers for both Worker modes, or init --live for Node.js.')
   if (v.workers && command !== 'init')
     throw Error('Run Worker scenarios with Vitest or node evalkit-workers/demo.mjs --live.')
   if (command === 'skill' || command === 'init') {
     const created: string[] = []
-    if (command === 'init' && v.workers) {
-      const target = 'evalkit-workers'
+    if (command === 'init' && (v.workers || v.agents)) {
+      const source = v.agents ? 'workers/agents' : 'workers'
+      const target = v.agents ? 'evalkit-agents' : 'evalkit-workers'
       await mkdir(target)
-      for (const name of [
-        'agent.worker.ts',
-        'model.ts',
-        'runtime.ts',
-        'vitest.live.config.ts',
-        'entry.ts',
-        'vitest.config.ts',
-        'tsconfig.json',
-        'cache.worker.ts',
-        'demo.mjs',
-      ]) {
+      const files = v.agents
+        ? ['entry.ts', 'memory.worker.ts', 'vitest.config.ts', 'tsconfig.json']
+        : [
+            'agent.worker.ts',
+            'model.ts',
+            'runtime.ts',
+            'vitest.live.config.ts',
+            'entry.ts',
+            'vitest.config.ts',
+            'tsconfig.json',
+            'cache.worker.ts',
+            'demo.mjs',
+          ]
+      for (const name of files) {
         const dest = join(target, name)
-        const template = await readFile(new URL('../workers/' + name, import.meta.url), 'utf8')
-        await writeFile(dest, template.replaceAll('workers/*.worker.ts', target + '/*.worker.ts'), {
-          flag: 'wx',
-        })
+        const template = await readFile(
+          new URL('../' + source + '/' + name, import.meta.url),
+          'utf8',
+        )
+        await writeFile(
+          dest,
+          template.replaceAll(source + '/*.worker.ts', target + '/*.worker.ts'),
+          {
+            flag: 'wx',
+          },
+        )
         created.push(dest)
       }
     } else if (command === 'init' && v.live) {
@@ -184,10 +198,10 @@ export default [suite.scenario({
     }
     return emit({
       created,
-      ...(command === 'init' && v.workers
+      ...(command === 'init' && (v.workers || v.agents)
         ? {
             devDependencies: [
-              'ai@^7.0.187',
+              ...(v.agents ? ['agents@^0.39.0'] : ['ai@^7.0.187']),
               'zod@4',
               'vitest@5',
               '@cloudflare/vitest-plugin@1',
@@ -195,9 +209,13 @@ export default [suite.scenario({
               '@types/node',
               'typescript',
             ],
-            run: 'npx vitest run --config evalkit-workers/vitest.config.ts',
-            demo: 'node evalkit-workers/demo.mjs',
-            live: 'node evalkit-workers/demo.mjs --live',
+            ...(v.agents
+              ? { run: 'npx vitest run --config evalkit-agents/vitest.config.ts' }
+              : {
+                  run: 'npx vitest run --config evalkit-workers/vitest.config.ts',
+                  demo: 'node evalkit-workers/demo.mjs',
+                  live: 'node evalkit-workers/demo.mjs --live',
+                }),
           }
         : v.live
           ? { devDependencies: ['ai@^7.0.187'], run: 'npx evalkit run --live' }
