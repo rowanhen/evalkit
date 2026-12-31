@@ -5,7 +5,19 @@
     "noEmit": true,
     "jsx": "react-jsx",
     "jsxImportSource": "react",
-    "lib": ["ES2023", "DOM", "DOM.Iterable"]
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable"
+    ]
   },
-  "include": ["src", "examples", "viewer", "tests", "evals"]
+  "include": [
+    "src",
+    "examples",
+    "tests",
+    "evals"
+  ],
+  "exclude": [
+    "examples/workers"
+  ]
 }

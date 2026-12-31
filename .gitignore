@@ -1,12 +1,17 @@
-node_modules
-dist
-.evalkit
-.env*
+# Dependencies and reproducible builds
+node_modules/
+dist/
+coverage/
 *.tgz
-.DS_Store
 
-.npmrc
+# Local evaluations may include conversations and tool inputs
+.evalkit/
+outputs/
+.wrangler/
 local/
 .agents/
-.wrangler/
-coverage/
+
+# Local configuration
+.env*
+.npmrc
+.DS_Store

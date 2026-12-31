@@ -19,24 +19,27 @@
   "files": [
     "dist",
     "skills",
-    "examples",
-    "workers"
+    "examples"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json && node viewer/build.mjs",
+    "build": "node scripts/build.mjs",
     "check": "tsc --noEmit",
     "test": "npm run build && npm run check && vitest run tests/ && npm run workers:check && npm run agents:check && node scripts/test-live.mjs",
     "demo": "npm run build && node examples/demo.mjs",
     "prepack": "npm run build",
-    "test:report": "npm run demo && node tests/browser.mjs && node tests/motion.mjs",
+    "test:report": "npm run demo && node tests/reports/assistant.mjs && node tests/reports/motion.mjs",
     "test:workers": "npm run build && npm run workers:check",
-    "demo:workers": "npm run build && node workers/demo.mjs",
-    "workers:check": "tsc --noEmit -p workers/tsconfig.json && vitest run --config workers/vitest.config.ts",
-    "test:workers:report": "npm run demo:workers && node tests/worker-report.mjs",
+    "demo:workers": "npm run build && node examples/workers/demo.mjs",
+    "workers:check": "tsc --noEmit -p examples/workers/tsconfig.json && vitest run --config examples/workers/vitest.config.ts",
+    "test:workers:report": "npm run demo:workers && node tests/reports/workers.mjs",
     "release:plan": "node scripts/release.mjs --dry-run",
     "test:live": "npm run build && node scripts/test-live.mjs",
-    "agents:check": "tsc --noEmit -p workers/agents/tsconfig.json && vitest run --config workers/agents/vitest.config.ts",
-    "test:agents": "npm run build && npm run agents:check"
+    "agents:check": "tsc --noEmit -p examples/workers/agents/tsconfig.json && vitest run --config examples/workers/agents/vitest.config.ts",
+    "test:agents": "npm run build && npm run agents:check",
+    "test:package": "npm run build && node scripts/test-package.mjs",
+    "verify": "npm run format:check && npm test && node --test scripts/version.test.mjs && node scripts/test-package.mjs",
+    "format:check": "oxfmt --check \"{src,scripts,tests,examples,evals}/**/*.{ts,tsx,mjs}\"",
+    "format": "oxfmt --write \"{src,scripts,tests,examples,evals}/**/*.{ts,tsx,mjs}\""
   },
   "dependencies": {
     "tsx": "^4.23.16",
@@ -54,8 +57,8 @@
     "ai": "^7.1.21",
     "esbuild": "^0.28.2",
     "lucide-react": "^1.96.0",
+    "oxfmt": "0.84.0",
     "playwright-core": "^1.66.1",
-    "prettier": "^3.10.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "typescript": "^6.0.3",

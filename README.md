@@ -58,3 +58,26 @@ npx vitest run --config evalkit-workers/vitest.config.ts
 Add `.evalkit/` to `.gitignore`. Reports can include conversations, tool inputs, and application state.
 
 [Workers and AI SDK guide](https://github.com/rowanhen/evalkit/blob/main/docs/workers.md) · [Node.js quick start](https://github.com/rowanhen/evalkit/blob/main/docs/node.md) · [CLI and reports](https://github.com/rowanhen/evalkit/blob/main/docs/cli.md) · [npm](https://www.npmjs.com/package/@leitware/evalkit)
+
+## Working in this repository
+
+Use Node.js 24 and npm 11. From a fresh clone, install the locked dependencies and run the same checks as GitHub Actions.
+
+```sh
+npm ci
+npm run verify
+```
+
+To follow one evaluation end to end, run `npm run demo:workers`. The [Worker scenarios](https://github.com/rowanhen/evalkit/blob/main/examples/workers/agent.worker.ts) exercise a local Worker. The SDK records each turn, grades the result and bundles the data with the viewer. Open the printed `report.html` path to inspect the comparison.
+
+| Where | What belongs here |
+| --- | --- |
+| `src/` | Public SDK entry points, contracts, scenario execution and results |
+| `src/scenarios/` · `src/cli/` · `src/viewer/` | Scenario helpers, command workflows and the offline report interface |
+| `examples/` | Runnable examples and the source files for the Workers, Agents and live starters |
+| `evals/` | The CLI’s default entry point, which reuses the assistant example |
+| `tests/` | SDK, CLI and type checks, with browser checks in `tests/reports/` |
+| `scripts/` · `.github/workflows/` | Repeatable build, verification and release tasks, and the jobs that run them |
+| `docs/` · `skills/` | Usage guides and the instructions installed by `evalkit skill` |
+
+The build writes to `dist/`. Saved runs live in `.evalkit/` and may contain private data. Both stay out of Git. See [Contributing](https://github.com/rowanhen/evalkit/blob/main/CONTRIBUTING.md) for focused checks and release conventions.

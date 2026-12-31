@@ -8,8 +8,6 @@ on:
       - package-lock.json
       - tsconfig*.json
       - src/**
-      - viewer/**
-      - workers/**
       - examples/**
       - skills/**
       - scripts/**

@@ -11,39 +11,39 @@ const npm = (...args) => execFileSync('npm', args, { stdio: 'inherit' })
 // Use the live dist-tag endpoint. A stale or missing package index must never
 // cause an attempt to bootstrap an already published version.
 const registry = await fetch('https://registry.npmjs.org/' + pkg.name + '/latest', {
-  signal: AbortSignal.timeout(20000),
+	signal: AbortSignal.timeout(20000),
 })
 if (!registry.ok) throw Error('Could not read npm latest: ' + registry.status)
 const metadata = await registry.json()
 const latest = metadata.version
 if (metadata.name !== pkg.name || !/^\d+\.\d+\.\d+$/.test(latest))
-  throw Error('Registry did not return a stable Evalkit release')
+	throw Error('Registry did not return a stable Evalkit release')
 function tagFor(version) {
-  const name = 'v' + version
-  return git('tag', '--list', name) === name ? git('rev-list', '-1', name) : null
+	const name = 'v' + version
+	return git('tag', '--list', name) === name ? git('rev-list', '-1', name) : null
 }
 const base = tagFor(latest) ?? metadata.gitHead
 if (!base || !/^[0-9a-f]{40}$/.test(base))
-  throw Error('Missing release tag or npm gitHead for ' + latest)
+	throw Error('Missing release tag or npm gitHead for ' + latest)
 git('merge-base', '--is-ancestor', base, 'HEAD')
 const commits = git('log', '--format=%B%x1e', base + '..HEAD')
-  .split('\x1e')
-  .filter(Boolean)
+	.split('\x1e')
+	.filter(Boolean)
 const version = nextVersion(latest, commits)
 if (!version) {
-  console.log('No releasable changes since v' + latest)
-  process.exit(0)
+	console.log('No releasable changes since v' + latest)
+	process.exit(0)
 }
 if (tagFor(version)) throw Error('Release tag already exists: v' + version)
 console.log('Planned release ' + pkg.name + '@' + version)
 if (dry) process.exit(0)
 if (
-  process.env.GITHUB_REPOSITORY !== 'rowanhen/evalkit' ||
-  process.env.GITHUB_REF !== 'refs/heads/main'
+	process.env.GITHUB_REPOSITORY !== 'rowanhen/evalkit' ||
+	process.env.GITHUB_REF !== 'refs/heads/main'
 )
-  throw Error('Use the main branch release workflow')
+	throw Error('Use the main branch release workflow')
 if (git('ls-remote', 'origin', 'refs/heads/main').split(/\s/)[0] !== head)
-  throw Error('Newer commits are waiting on main')
+	throw Error('Newer commits are waiting on main')
 if (version !== pkg.version) npm('version', version, '--no-git-tag-version', '--ignore-scripts')
 npm('publish', '--access', 'public', '--provenance')
 git('tag', 'v' + version, head)

@@ -19,6 +19,4 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm test
-      - run: node --test scripts/version.test.mjs
-      - run: node scripts/test-package.mjs
+      - run: npm run verify

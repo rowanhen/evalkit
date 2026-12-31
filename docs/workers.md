@@ -118,10 +118,10 @@ The model wrapper leaves prompt bodies, raw chunks and reasoning out of the span
 
 ### Check side effects and failures
 
-- For **retries**, [the reminder test](../workers/agent.worker.ts) sends the same ID twice through `SELF.fetch`. The [Worker](../workers/entry.ts) uses `INSERT OR IGNORE`. The test queries D1 to verify one stored row, even if the final reply sounds correct.
+- For **retries**, [the reminder test](../examples/workers/agent.worker.ts) sends the same ID twice through `SELF.fetch`. The [Worker](../examples/workers/entry.ts) uses `INSERT OR IGNORE`. The test queries D1 to verify one stored row, even if the final reply sounds correct.
 - To **simulate an outage**, return `fault.timeout()`, `fault.unavailable()`, or `fault.denied()` from a mock. A missing mock, thrown exception, or invalid output signals a problem with the test setup. A tool routed through Evalkit has no fallback to a live service.
-- To **cache judge responses**, use `scenario.run({ cache: kvCache(env.EVAL_CACHE) })`. Use a dedicated local KV namespace. The [KV test](../workers/cache.worker.ts) shows two identical judge requests reaching the mock once. Agent and tool calls still run each time.
-- The [offline starter configuration](../workers/vitest.config.ts) **blocks outbound Worker requests** with HTTP 403. Keep this rule for offline tests. Your own Vitest config, Node.js code, and live providers can access external services unless you restrict them.
+- To **cache judge responses**, use `scenario.run({ cache: kvCache(env.EVAL_CACHE) })`. Use a dedicated local KV namespace. The [KV test](../examples/workers/cache.worker.ts) shows two identical judge requests reaching the mock once. Agent and tool calls still run each time.
+- The [offline starter configuration](../examples/workers/vitest.config.ts) **blocks outbound Worker requests** with HTTP 403. Keep this rule for offline tests. Your own Vitest config, Node.js code, and live providers can access external services unless you restrict them.
 
 ## Use an existing conversation runner
 

@@ -1,0 +1,9 @@
+{
+	"version": 1,
+	"profile": "sdk",
+	"roots": {
+		"evals": "Default CLI discovery path. Points to the runnable assistant example.",
+		"scripts": "Repeatable build, verification and release commands.",
+		"skills": "Coding agent instructions installed by evalkit skill."
+	}
+}

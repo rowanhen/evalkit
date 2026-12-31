@@ -14,7 +14,7 @@ npx vitest run --config evalkit-agents/vitest.config.ts
 
 This creates `evalkit-agents/` alongside any existing Workers starter. It uses the Cloudflare Agents SDK, Vitest and a SQLite-backed Durable Object in the local Workers runtime. The Worker blocks outbound requests. No account, API key or deployed service is required.
 
-Open the printed `report.html`. **Zero model calls** is expected. The [sample agent](../workers/agents/entry.ts) handles a few exact commands in code. Its state changes, evictions and scheduling operations run through Cloudflare’s SDK.
+Open the printed `report.html`. **Zero model calls** is expected. The [sample agent](../examples/workers/agents/entry.ts) handles a few exact commands in code. Its state changes, evictions and scheduling operations run through Cloudflare’s SDK.
 
 | Scenario | What to inspect |
 | --- | --- |
@@ -31,7 +31,7 @@ npx evalkit inspect reminder.retry --section state
 
 ## Use your own agent
 
-Start with the [three scenarios](../workers/agents/memory.worker.ts). Change the Worker entry point and Durable Object binding in `evalkit-agents/vitest.config.ts` to your local test Worker, or use your existing Cloudflare Vitest configuration with [Evalkit’s reporter](workers.md#use-an-existing-vitest-suite).
+Start with the [three scenarios](../examples/workers/agents/memory.worker.ts). Change the Worker entry point and Durable Object binding in `evalkit-agents/vitest.config.ts` to your local test Worker, or use your existing Cloudflare Vitest configuration with [Evalkit’s reporter](workers.md#use-an-existing-vitest-suite).
 
 ```ts
 import { env } from 'cloudflare:workers'
